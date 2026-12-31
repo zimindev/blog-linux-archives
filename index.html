@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linux Archives: tar, gzip, zstd and zip | Demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://blog.zimin.dev/linux-archives-tar-gzip-zstd-zip-commands/">
+  <style>
+    /* demo page: background, font and form controls */
+    :root { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; font: 1rem/1.5 system-ui, sans-serif; color: #e6edf3; background: #0d1117; }
+    a { color: #79c0ff; }
+    code { padding: 2px 6px; background: #21262d; border-radius: 5px; }
+    button { padding: 11px 20px; font: inherit; color: #fff; background: #1f6feb; border: 0; border-radius: 10px; cursor: pointer; }
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { padding: 10px 12px; font: inherit; border: 2px solid #484f58; border-radius: 10px; }
+  </style>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<label for="code">Change the code and press Run (or Ctrl+Enter)</label>
+<textarea id="code" rows="16" spellcheck="false" autocapitalize="off">mkdir -p project/{src,node_modules}
+seq 1 30000 &gt; project/src/data.txt
+cp /etc/services project/src/
+head -c 300K /dev/urandom &gt; project/node_modules/lib.bin
+
+# create without extra things
+tar -czf project.tar.gz --exclude=node_modules project
+tar -tzf project.tar.gz
+
+# compare the size
+tar -cf plain.tar project/src
+for tool in 'gzip -9' 'xz -6' 'zstd -10 -q'; do
+  $tool -k -c plain.tar &gt; "plain.${tool%% *}"
+done
+ls -lS plain.* | awk '{print $5, $9}'
+
+# unpack into another folder
+mkdir restored
+tar -xf project.tar.gz -C restored --strip-components=1
+find restored -type f
+
+# is the archive whole?
+gzip -t project.tar.gz &amp;&amp; echo 'The archive is good'
+truncate -s -100 project.tar.gz
+gzip -t project.tar.gz || echo 'The archive is damaged'</textarea>
+<button type="button" id="run">▶ Run</button>
+<span id="status" role="status">A saved result. Run starts a real Linux (29 MB, once)</span>
+<pre id="output" tabindex="0">
+$ mkdir -p project/{src,node_modules}
+$ seq 1 30000 &gt; project/src/data.txt
+$ cp /etc/services project/src/
+$ head -c 300K /dev/urandom &gt; project/node_modules/lib.bin
+
+# create without extra things
+$ tar -czf project.tar.gz --exclude=node_modules project
+$ tar -tzf project.tar.gz
+project/
+project/src/
+project/src/services
+project/src/data.txt
+
+# compare the size
+$ tar -cf plain.tar project/src
+$ for tool in 'gzip -9' 'xz -6' 'zstd -10 -q'; do
+&gt;   $tool -k -c plain.tar &gt; "plain.${tool%% *}"
+&gt; done
+$ ls -lS plain.* | awk '{print $5, $9}'
+194560 plain.tar
+72439 plain.gzip
+28066 plain.zstd
+13552 plain.xz
+
+# unpack into another folder
+$ mkdir restored
+$ tar -xf project.tar.gz -C restored --strip-components=1
+$ find restored -type f
+restored/src/data.txt
+restored/src/services
+
+# is the archive whole?
+$ gzip -t project.tar.gz &amp;&amp; echo 'The archive is good'
+The archive is good
+$ truncate -s -100 project.tar.gz
+$ gzip -t project.tar.gz || echo 'The archive is damaged'
+
+gzip: project.tar.gz: unexpected end of file
+The archive is damaged
+</pre>
+  <script src="script.js"></script>
+</body>
+</html>
